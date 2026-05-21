@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Aura Karaoke TV Player</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+  
+  /* Marquee overlay */
+  #nextOverlay{position:absolute;left:24px;right:24px;top:12px;height:46px;z-index:99999;
+   border-radius:14px;background:linear-gradient(90deg,#2563eb,#06b6d4);
+   box-shadow:0 6px 18px rgba(0,0,0,.45);display:flex;align-items:center;
+   justify-content:center;pointer-events:none; display:none;}
+  #nextOverlay .inner{white-space:nowrap;color:#fff;font:800 22px/42px Arial;padding:0 18px;
+   letter-spacing:.3px;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+  #nextOverlay.blink .inner{animation:blink 1s step-start infinite;text-align:center;width:100%}
+  #nextOverlay.marquee .inner{animation:mar 22s linear infinite}
+  @keyframes blink{50%{opacity:.35}}
+  @keyframes mar{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+  
+  /* QR Code */
+  #qrPanel { position: absolute; bottom: 15px; left: 15px; z-index: 100; text-align: center; transition: all 0.3s; }
+  #qrCode { width: 90px; height: 90px; border-radius: 8px; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transition: all 0.3s; }
+  .qr-hint { color: #fff; font-size: 10px; font-weight: bold; margin-top: 6px; text-shadow: 0 2px 4px #000; transition: all 0.3s; }
+  
+  #qrPanel.large { bottom: 30px; left: 30px; }
+  #qrPanel.large #qrCode { width: 280px; height: 280px; border-width: 6px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
+  #qrPanel.large .qr-hint { font-size: 22px; margin-top: 12px; text-shadow: 0 2px 6px #000; }
+  
+  /* Search Panel */
+  #rightPanel {
+    position: absolute; top: 0; right: 0; width: 450px; height: 100%;
+    background: #0b0b0e; border-left: 2px solid #334155;
+    z-index: 50; transform: translateX(100%); transition: transform 0.4s cubic-bezier(0.2, 0, 0, 1);
+  }
+  #rightPanel.open { transform: translateX(0); }
+  #rightPanel iframe { width: 100%; height: 100%; border: none; }
+  
+  /* Idle Screen */
+  .idle-screen {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background-color: #e8f0fa; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .idle-scene {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0.55) 0deg,rgba(255,255,255,0.55) 3deg,rgba(200,220,245,0.0) 3deg,rgba(200,220,245,0.0) 9deg),radial-gradient(ellipse 55% 55% at 50% 50%,rgba(255,255,255,0.85) 0%,rgba(220,235,255,0.50) 30%,transparent 70%),radial-gradient(ellipse 100% 100% at 50% 50%,rgba(200,220,248,0.30) 0%,transparent 75%);
+    z-index: 1; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="idle-screen" id="idleScreen">
+  <div class="idle-scene"></div>
+  <div id='skinTextOverlay' style='position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);text-align:center;pointer-events:none;user-select:none;z-index:2;'>
+    <div style='font-family:Georgia,Times New Roman,serif;font-size:clamp(30px,4.5vw,56px);font-weight:400;font-style:italic;color:transparent;-webkit-text-stroke:1.5px #1d4ed8;letter-spacing:0.38em;text-transform:uppercase;opacity:0.68;line-height:1.15;'>~AurA~</div>
+    <div style='width:76%;height:1px;margin:8px auto;background:linear-gradient(90deg,transparent 0%,rgba(29,78,216,0.45) 35%,rgba(29,78,216,0.45) 65%,transparent 100%);'></div>
+    <div style='font-family:Georgia,Times New Roman,serif;font-size:clamp(11px,1.6vw,20px);font-weight:700;font-style:normal;color:#0c1a4a;letter-spacing:0.70em;text-transform:uppercase;opacity:0.42;margin-top:1px;'>Karaoke</div>
+  </div>
+</div>
+
+<div id="startOverlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);color:white;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;cursor:pointer;" onclick="this.style.display='none';">
+  <div style="font-size:48px;margin-bottom:20px;">📺</div>
+  <div>กดปุ่มตกลง (OK) บนรีโมททีวี หรือคลิกที่หน้าจอนี้ 1 ครั้งเพื่อเปิดระบบเสียง</div>
+  <div style="font-size:16px;color:#aaa;margin-top:10px;">(ข้อกำหนดของบราวเซอร์ ป้องกันการเล่นเสียงรบกวนอัตโนมัติ)</div>
+</div>
+
+<div id="player"></div>
+
+<div id="rightPanel">
+  <iframe src="/"></iframe>
+</div>
+
+<div id="qrPanel">
+  <img id="qrCode" src="" alt="QR Code">
+  <div class="qr-hint">สแกน QR เพื่อเลือกเพลง</div>
+</div>
+
+<script>
+// YouTube Iframe API setup
+var tag = document.createElement('script');
+tag.src = "https://www.youtube.com/iframe_api";
+var firstScriptTag = document.getElementsByTagName('script')[0];
+firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+var player;
+var isPlayerReady = false;
+var currentStatus = 'idle'; // 'idle', 'playing', 'paused', 'ended'
+var currentVideoId = null;
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    height: '100%',
+    width: '100%',
+    playerVars: {
+      'autoplay': 1,
+      'controls': 0, /* hide controls for cleaner UI */
+      'disablekb': 1,
+      'modestbranding': 1,
+      'rel': 0,
+      'showinfo': 0,
+      'iv_load_policy': 3 /* hide annotations */
+    },
+    events: {
+      'onReady': onPlayerReady,
+      'onStateChange': onPlayerStateChange,
+      'onError': onPlayerError
+    }
+  });
+}
+
+function onPlayerReady(event) {
+  isPlayerReady = true;
+  startSyncLoop();
+}
+
+function onPlayerStateChange(event) {
+  if(event.data == YT.PlayerState.PLAYING) {
+    currentStatus = 'playing';
+    document.getElementById('idleScreen').style.display = 'none';
+  } else if(event.data == YT.PlayerState.PAUSED) {
+    currentStatus = 'paused';
+  } else if(event.data == YT.PlayerState.ENDED) {
+    currentStatus = 'ended';
+  } else if(event.data == YT.PlayerState.UNSTARTED || event.data == YT.PlayerState.BUFFERING) {
+    currentStatus = 'idle';
+  }
+}
+
+function onPlayerError(event) {
+  if(event.data == 101 || event.data == 150) {
+    console.log("Embed restricted error! Skipping to next.");
+    let errOverlay = document.createElement('div');
+    errOverlay.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(220,38,38,0.95);color:#fff;padding:20px 40px;border-radius:12px;font-size:24px;z-index:999999;box-shadow:0 10px 30px rgba(0,0,0,0.5);text-align:center;font-weight:bold;';
+    errOverlay.innerHTML = '⚠️ คลิปนี้ติดลิขสิทธิ์ กรุณาเลือกคลิปอื่น<br><span style="font-size:18px;font-weight:normal;opacity:0.8;">กำลังข้ามไปเพลงถัดไป...</span>';
+    document.body.appendChild(errOverlay);
+    setTimeout(() => { errOverlay.remove(); }, 5500);
+    setTimeout(() => { currentStatus = 'ended'; }, 5000);
+  } else {
+    console.log("Player error: ", event.data);
+    currentStatus = 'ended';
+  }
+}
+
+function overlayStatic(msg){
+  let b=document.getElementById('nextOverlay');
+  if(!b){b=document.createElement('div');b.id='nextOverlay';b.innerHTML='<div class="inner"></div>';document.body.appendChild(b);}
+  b.className=''; b.classList.add('blink'); b.querySelector('.inner').textContent=msg; b.style.display='flex';
+}
+function overlayMarquee(msg){
+  let b=document.getElementById('nextOverlay');
+  if(!b){b=document.createElement('div');b.id='nextOverlay';b.innerHTML='<div class="inner"></div>';document.body.appendChild(b);}
+  b.className=''; b.classList.add('marquee'); b.querySelector('.inner').textContent='คิวต่อไป: '+msg; b.style.display='flex';
+}
+
+// ----------------------------------------------------
+// Sync Loop with Backend
+// ----------------------------------------------------
+function startSyncLoop() {
+  setInterval(async () => {
+    try {
+      const res = await fetch('/api/player/sync', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status: currentStatus })
+      });
+      const data = await res.json();
+      
+      // Update QR Code & Search Panel
+      const qrPanel = document.getElementById('qrPanel');
+      if (data.qr_url) {
+        document.getElementById('qrCode').src = data.qr_url;
+      }
+      
+      if (data.qr_open) {
+        qrPanel.classList.add('large');
+      } else {
+        qrPanel.classList.remove('large');
+      }
+
+      const rightPanel = document.getElementById('rightPanel');
+      if (data.search_open) {
+        rightPanel.classList.add('open');
+      } else {
+        rightPanel.classList.remove('open');
+      }
+
+      // Update Queue Marquee
+      if(data.queue && data.queue.length > 0) {
+        let qText = data.queue.map((s, i) => `${i+1}. ${s.title}`).join('  •  ');
+        overlayMarquee(qText);
+      } else {
+        if(currentStatus === 'idle') {
+           overlayStatic("รอรับคิวเพลง... สแกน QR เพื่อเลือกเพลง");
+        } else {
+           let b=document.getElementById('nextOverlay');
+           if(b) b.style.display = 'none';
+        }
+      }
+
+      // Handle Commands
+      if (data.command === 'play_new' && data.song) {
+        if(currentVideoId !== data.song.videoId) {
+          currentVideoId = data.song.videoId;
+          player.loadVideoById(currentVideoId);
+          currentStatus = 'playing'; // Optimistic update
+          document.getElementById('idleScreen').style.display = 'none';
+        } else if (currentStatus === 'idle') {
+          player.playVideo(); // Force play if stuck
+          document.getElementById('idleScreen').style.display = 'none';
+        }
+      } else if (data.command === 'idle') {
+        currentVideoId = null;
+        currentStatus = 'idle';
+        player.stopVideo();
+        document.getElementById('idleScreen').style.display = 'flex';
+      } else if (data.command === 'pause') {
+        player.pauseVideo();
+      } else if (data.command === 'play') {
+        player.playVideo();
+      }
+      
+      // Ad-skipper: Update volume
+      if (player && player.setVolume) {
+         player.setVolume(data.volume || 100);
+      }
+      
+    } catch (e) {
+      console.log("Sync error", e);
+    }
+  }, 1500); // ping every 1.5s
+}
+
+// Global Ad-Skip attempt (Hack)
+setInterval(() => {
+  if(currentStatus === 'playing') {
+  }
+}, 3000);
+
+// Keybinds for full screen
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => {});
+    } else {
+      document.exitFullscreen();
+    }
+  }
+});
+</script>
+</body>
+</html>

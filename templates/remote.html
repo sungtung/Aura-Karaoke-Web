@@ -1,0 +1,191 @@
+<!doctype html><meta charset="utf-8">
+<title>Karaoke Mobile</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0b0e;--card:#111827;--txt:#e5e7eb;--mut:#94a3b8;--pri:#2563eb;--line:#334155;--grn:#22c55e}
+body{font-family:system-ui,Arial;background:var(--bg);color:var(--txt);margin:0;padding:14px}
+h2{margin:6px 0 12px;font-size:18px}
+.ctrl-row{display:flex;gap:8px;margin-bottom:12px}
+.ctrl-btn{flex:1;padding:13px 8px;border-radius:12px;border:1px solid var(--line);
+  background:#0f172a;color:var(--txt);font-size:15px;font-weight:600;cursor:pointer;transition:.2s}
+.ctrl-btn.active{background:var(--pri);border-color:var(--pri);color:#fff}
+.ctrl-btn.qr-active{background:var(--grn);border-color:var(--grn);color:#fff}
+.vol-bar{display:flex;align-items:center;gap:10px;background:#0f172a;
+  border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.vol-bar span{font-size:22px;cursor:pointer;user-select:none}
+.vol-bar input[type=range]{flex:1;accent-color:var(--pri);height:6px}
+.vol-bar .vol-num{min-width:38px;text-align:right;font-weight:700;color:var(--pri)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+  background:#0f172a;color:#e5e7eb;font-size:15px;cursor:pointer}
+.tabs button.active{background:var(--pri);color:#fff;border-color:transparent}
+input,button{font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:var(--txt)}
+button.pri{background:var(--pri);border:none;color:#fff;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.thumb img{width:100%;display:block}
+.meta{padding:10px 12px}
+.ttl{font-weight:700;line-height:1.3}
+.aut{color:var(--mut);font-size:14px;margin-top:4px}
+.mut{color:var(--mut);font-size:13px;margin-top:8px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{padding:10px;border:1px solid var(--line);border-radius:12px;background:#0f172a}
+.itttl{font-weight:700}
+.iturl{color:var(--mut);font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;
+  color:#e2e8f0;padding:10px 20px;border-radius:12px;font-size:14px;
+  opacity:0;transition:.3s;pointer-events:none;z-index:999}
+.toast.show{opacity:1}
+</style>
+<h2>🎤 Karaoke Remote</h2>
+<div class="ctrl-row">
+  <button class="ctrl-btn" id="btnSearch" onclick="toggleSearch()">🔎 เปิดหน้าค้นหา</button>
+  <button class="ctrl-btn" id="btnQR" onclick="toggleQR()">🧾 เปิด QR</button>
+</div>
+<div class="ctrl-row">
+  <button class="ctrl-btn" onclick="window.location.href='/admin'" style="background:#1e1b4b;border-color:#4338ca;color:#a5b4fc;">
+    🔐 Admin Panel
+  </button>
+</div>
+<div class="vol-bar">
+  <span onclick="setVol(Math.max(0,_vol-10))" title="ลดเสียง">🔉</span>
+  <input type="range" id="volSlider" min="0" max="100" value="100"
+         oninput="onVolSlider(this.value)" onchange="sendVol(this.value)">
+  <span onclick="setVol(Math.min(100,_vol+10))" title="เพิ่มเสียง">🔊</span>
+  <span class="vol-num" id="volNum">100</span>
+</div>
+<div class="tabs">
+  <button id="tabQueue" class="active" onclick="showTab('queue')">📋 คิว</button>
+  <button id="tabSearch2" onclick="showTab('search')">🔍 ค้นหา</button>
+</div>
+<div id="pageQueue">
+  <div id="qList" class="list"></div>
+  <p class="mut" id="qEmpty" style="display:none">คิวว่าง</p>
+</div>
+<div id="pageSearch" style="display:none">
+  <div class="row" style="margin-bottom:8px">
+    <label style="font-size:14px;color:var(--mut)">ล็อคคำ:
+      <input id="lock" value="คาราโอเกะ" style="min-width:130px"></label>
+    <input id="q" placeholder="ค้นหาเพลง / ศิลปิน" style="flex:1;min-width:200px">
+    <button class="pri" onclick="doSearch()">ค้นหา</button>
+  </div>
+  <p class="mut">ผลลัพธ์จะเติมคำล็อคให้อัตโนมัติ</p>
+  <div id="result" class="cards"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let activeTab='queue',qTimer=null;
+let _vol=100,_volSendTimer=null;
+
+function onVolSlider(v){
+  _vol=parseInt(v);
+  document.getElementById('volNum').textContent=_vol;
+  if(_volSendTimer)clearTimeout(_volSendTimer);
+  _volSendTimer=setTimeout(()=>sendVol(_vol),150);
+}
+async function sendVol(v){
+  _vol=Math.max(0,Math.min(100,parseInt(v)||100));
+  document.getElementById('volSlider').value=_vol;
+  document.getElementById('volNum').textContent=_vol;
+  await fetch('/volume',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({volume:_vol})}).catch(_=>null);
+}
+function setVol(v){sendVol(v);}
+
+async function syncVolume(){
+  try{
+    const r=await fetch('/volume');
+    const j=await r.json();
+    if(j.ok&&j.volume!=null){
+      _vol=j.volume;
+      document.getElementById('volSlider').value=_vol;
+      document.getElementById('volNum').textContent=_vol;
+    }
+  }catch(_){}
+}
+
+function showTab(n){
+  activeTab=n;
+  document.getElementById('pageQueue').style.display=(n==='queue')?'block':'none';
+  document.getElementById('pageSearch').style.display=(n==='search')?'block':'none';
+  document.getElementById('tabQueue').classList.toggle('active',n==='queue');
+  document.getElementById('tabSearch2').classList.toggle('active',n==='search');
+  if(n==='queue'){startQueueAuto();refreshQueue();}else stopQueueAuto();
+}
+function startQueueAuto(){stopQueueAuto();qTimer=setInterval(refreshQueue,5000);}
+function stopQueueAuto(){if(qTimer){clearInterval(qTimer);qTimer=null;}}
+async function refreshQueue(){
+  const r=await fetch('/queue').catch(_=>null);if(!r)return;
+  const j=await r.json().catch(_=>({ok:false}));if(!j.ok)return;
+  const list=j.items||[];
+  document.getElementById('qEmpty').style.display=list.length?'none':'block';
+  document.getElementById('qList').innerHTML=list.map(it=>
+    `<div class="item"><div class="itttl">${esc(it.title||'')}</div>
+     <div class="iturl">${esc(it.url||'')}</div></div>`).join('');
+}
+async function doSearch(){
+  const lock=document.getElementById('lock').value.trim()||'คาราโอเกะ';
+  const q=document.getElementById('q').value.trim();
+  const res=document.getElementById('result');
+  res.innerHTML='<p class="mut">กำลังค้นหา…</p>';if(!q){res.innerHTML='';return;}
+  const r=await fetch('/search?'+new URLSearchParams({lock,q})).catch(_=>null);
+  if(!r){res.innerHTML='<p class="mut">เชื่อมต่อไม่ได้</p>';return;}
+  const j=await r.json().catch(_=>({ok:false}));
+  if(!j.ok){res.innerHTML='<p class="mut">ผิดพลาดในการค้นหา</p>';return;}
+  res.innerHTML=(j.items||[]).map(it=>
+    `<div class="card"><div class="thumb"><img loading="lazy" src="${it.thumbnail||''}" alt=""></div>
+     <div class="meta"><div class="ttl">${esc(it.title||'')}</div><div class="aut">${esc(it.author||'')}</div>
+     <div class="row" style="margin-top:10px">
+       <button class="pri" onclick="addSong('${encodeURIComponent(it.url||'')}')">＋ เพิ่มเข้าคิว</button>
+     </div></div></div>`).join('')||'<p class="mut">ไม่พบผลลัพธ์</p>';
+}
+async function addSong(uenc){
+  const u=decodeURIComponent(uenc);
+  const r=await fetch('/enqueue',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url:u})}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})):{};
+  if(j.ok){showToast('เพิ่มเพลงเข้าคิวแล้ว ✅');showTab('queue');setTimeout(refreshQueue,600);}
+  else { alert(j.error || 'เพิ่มไม่สำเร็จ ❌'); }
+}
+let _searchOpen=false,_qrOpen=false;
+async function toggleSearch(){
+  const r=await fetch('/toggle-search',{method:'POST'}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})):{};
+  _searchOpen=j.open??!_searchOpen;
+  const btn=document.getElementById('btnSearch');
+  btn.textContent=_searchOpen?'✖ ปิดหน้าค้นหา':'🔎 เปิดหน้าค้นหา';
+  btn.classList.toggle('active',_searchOpen);
+  showToast(_searchOpen?'เปิดหน้าค้นหาบนคอมพิวเตอร์แล้ว':'ปิดหน้าค้นหาแล้ว');
+}
+async function toggleQR(){
+  const r=await fetch('/toggle-qr',{method:'POST'}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})):{};
+  _qrOpen=j.open??!_qrOpen;
+  const btn=document.getElementById('btnQR');
+  btn.textContent=_qrOpen?'✖ ปิด QR':'🧾 เปิด QR';
+  btn.classList.toggle('qr-active',_qrOpen);
+  showToast(_qrOpen?'เปิด QR บนคอมพิวเตอร์แล้ว':'ปิด QR แล้ว');
+}
+let _tt=null;
+
+
+
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  if(_tt)clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),2500);
+}
+function esc(s){return(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+async function syncState(){
+  try{const r=await fetch('/search-state');const j=await r.json();
+    _searchOpen=j.open||false;
+    const btn=document.getElementById('btnSearch');
+    btn.textContent=_searchOpen?'✖ ปิดหน้าค้นหา':'🔎 เปิดหน้าค้นหา';
+    btn.classList.toggle('active',_searchOpen);
+  }catch(_){}
+}
+
+
+showTab('queue');syncState();syncVolume();
+</script>

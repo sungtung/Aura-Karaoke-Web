@@ -1,0 +1,335 @@
+<!doctype html><meta charset="utf-8">
+<title>Karaoke Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0b0e;--card:#111827;--txt:#e5e7eb;--mut:#94a3b8;--pri:#2563eb;--line:#334155;--red:#ef4444;--grn:#22c55e;--pur:#7c3aed;--ora:#f97316}
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial;background:var(--bg);color:var(--txt);margin:0;padding:12px}
+h2{margin:4px 0 12px;font-size:17px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-bottom:10px}
+.ct{color:var(--mut);font-size:11px;margin:0 0 8px;letter-spacing:.5px;text-transform:uppercase}
+.pwd-in{width:100%;font-size:20px;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0f172a;color:var(--txt);letter-spacing:8px;text-align:center}
+.login-btn{width:100%;padding:12px;background:var(--pur);border:none;color:#fff;font-size:15px;font-weight:600;border-radius:9px;cursor:pointer;margin-top:9px}
+.err{color:var(--red);font-size:13px;margin-top:5px;text-align:center;min-height:16px}
+.row{display:flex;gap:7px;margin-bottom:7px;align-items:center}
+.btn{flex:1;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.btn.active{background:var(--pri);color:#fff;border-color:var(--pri)}
+.btn.danger{background:#7f1d1d;color:#fca5a5;border-color:#991b1b}
+.btn.success{background:#14532d;color:#86efac;border-color:#166534}
+.btn.warn{background:#78350f;color:#fcd34d;border-color:#92400e}
+.btn-icon{width:34px;height:34px;flex-shrink:0;padding:0;border-radius:8px;border:1px solid var(--line);background:#0f172a;color:var(--txt);font-size:14px;cursor:pointer}
+.btn-icon:hover{background:#334155}
+.vol-row{display:flex;align-items:center;gap:8px}
+.vol-icon{font-size:18px;cursor:pointer;user-select:none;flex-shrink:0}
+.vol-s{flex:1;accent-color:var(--pri)}
+.vol-n{min-width:34px;text-align:right;font-weight:700;color:var(--pri);font-size:14px}
+.q-list{display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto}
+.q-item{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:#0f172a}
+.q-num{color:var(--mut);font-size:11px;min-width:18px;flex-shrink:0}
+.q-title{flex:1;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-actions{display:flex;gap:4px;flex-shrink:0}
+.s-row{display:flex;gap:7px;margin-bottom:5px}
+.s-in{flex:1;font-size:14px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#0f172a;color:var(--txt)}
+.s-go{padding:9px 14px;background:var(--pri);border:none;color:#fff;border-radius:9px;font-size:14px;cursor:pointer;white-space:nowrap}
+.lock-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.lock-in{flex:1;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:#0f172a;color:var(--txt)}
+.lock-lbl{font-size:12px;color:var(--mut);white-space:nowrap}
+.cards{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.sc{display:flex;gap:9px;background:#0f172a;border:1px solid var(--line);border-radius:11px;overflow:hidden;padding:9px}
+.sc img{width:72px;height:50px;object-fit:cover;border-radius:5px;flex-shrink:0;background:#1e293b}
+.sc-m{flex:1;min-width:0}
+.sc-t{font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-a{font-size:11px;color:var(--mut);margin-top:2px}
+.sc-btns{display:flex;gap:5px;margin-top:6px}
+.sc-btn{padding:5px 11px;border:none;color:#fff;border-radius:7px;font-size:12px;cursor:pointer;font-weight:600}
+.sc-btn.add{background:#1d4ed8}
+.sc-btn.play{background:#15803d}
+.tabs{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.tab{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#0f172a;color:#e5e7eb;font-size:13px;cursor:pointer}
+.tab.active{background:var(--pur);color:#fff;border-color:var(--pur)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1e293b;color:#e2e8f0;padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:9999}
+.toast.show{opacity:1}
+.hidden{display:none}
+.mut{color:var(--mut);font-size:12px}
+</style>
+<h2>🔐 Admin Panel</h2>
+<div id="L">
+  <div class="card">
+    <p class="ct">รหัส Admin</p>
+    <div style="position:relative">
+      <input class="pwd-in" type="password" id="pwd" placeholder="●●●●●" maxlength="20"
+             oninput="clearErr()" onkeydown="if(event.key==='Enter')doLogin()"
+             style="padding-right:52px">
+      <button onclick="togglePwd('pwd',this)"
+        style="position:absolute;right:10px;top:50%;transform:translateY(-50%);
+               background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;
+               padding:4px 6px;line-height:1">👁</button>
+    </div>
+    <button class="login-btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="err" id="eMsg"></div>
+  </div>
+</div>
+<div id="A" class="hidden">
+  <div class="tabs">
+    <button class="tab active" id="t0" onclick="st(0)">📋 คิว</button>
+    <button class="tab" id="t1" onclick="st(1)">🔍 ค้นหา</button>
+    <button class="tab" id="t2" onclick="st(2)">⚙ ควบคุม</button>
+  </div>
+  <!-- TAB 0 คิว -->
+  <div id="p0">
+    <div class="card">
+      <p class="ct">คิวเพลง</p>
+      <div class="q-list" id="qL"></div>
+      <p class="mut" id="qE" style="display:none">คิวว่าง</p>
+    </div>
+  </div>
+  <!-- TAB 1 ค้นหา -->
+  <div id="p1" class="hidden">
+    <div class="card">
+      <p class="ct">ค้นหาแบบมีคำล็อค</p>
+      <div class="lock-row">
+        <span class="lock-lbl">ล็อคคำ:</span>
+        <input class="lock-in" id="lockW" value="คาราโอเกะ" style="max-width:140px">
+      </div>
+      <div class="s-row">
+        <input class="s-in" id="qL1" placeholder="ชื่อเพลง / ศิลปิน" onkeydown="if(event.key==='Enter')doSearch(1)">
+        <button class="s-go" onclick="doSearch(1)">ค้น</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="ct">ค้นหาอิสระ (ไม่ล็อคคำ)</p>
+      <div class="s-row">
+        <input class="s-in" id="qL2" placeholder="พิมพ์อะไรก็ได้..." onkeydown="if(event.key==='Enter')doSearch(2)">
+        <button class="s-go" onclick="doSearch(2)">ค้น</button>
+      </div>
+    </div>
+    <div id="sRes" class="cards"></div>
+  </div>
+  <!-- TAB 2 ควบคุม -->
+  <div id="p2" class="hidden">
+    <div class="card">
+      <p class="ct">เสียง</p>
+      <div class="vol-row">
+        <span class="vol-icon" onclick="setVol(Math.max(0,_vol-10))">🔉</span>
+        <input class="vol-s" type="range" id="vS" min="0" max="100" value="100"
+               oninput="onVS(this.value)" onchange="sendVol(this.value)">
+        <span class="vol-icon" onclick="setVol(Math.min(100,_vol+10))">🔊</span>
+        <span class="vol-n" id="vN">100</span>
+      </div>
+    </div>
+    <div class="card">
+      <p class="ct">หน้าจอคอมพิวเตอร์</p>
+      <div class="row">
+        <button class="btn" id="bS" onclick="toggleSearch()">🔎 เปิดค้นหา</button>
+        <button class="btn" id="bQ" onclick="toggleQR()">🧾 เปิด QR</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="ct">ควบคุมเพลง</p>
+      <div class="row">
+        <button class="btn" id="bPlayPause" onclick="togglePlayPause()" style="flex:2">
+          ▶ เล่น
+        </button>
+        <button class="btn warn" onclick="nextSong()" style="flex:1">⏭ ถัดไป</button>
+      </div>
+      <p class="mut" id="pbStatus" style="margin-top:6px;text-align:center">—</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let _vol=100,_vt=null,_qt=null,_tab=0,_sO=false,_qrO=false,_tok='';
+
+function clearErr(){document.getElementById('eMsg').textContent='';}
+function togglePwd(id,btn){
+  const el=document.getElementById(id);
+  if(el.type==='password'){el.type='text';btn.textContent='🙈';}
+  else{el.type='password';btn.textContent='👁';}
+}
+async function doLogin(){
+  const pwd=document.getElementById('pwd').value;
+  if(!pwd){document.getElementById('eMsg').textContent='กรุณาใส่รหัส';return;}
+  const r=await fetch('/admin/login',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pwd})}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})):{};
+  if(j.ok){
+    _tok=j.token||'';
+    document.getElementById('L').classList.add('hidden');
+    document.getElementById('A').classList.remove('hidden');
+    syncCtrl();syncVol();st(0);
+  }else{document.getElementById('eMsg').textContent='รหัสไม่ถูกต้อง ❌';}
+}
+
+function st(n){
+  _tab=n;
+  [0,1,2].forEach(i=>{
+    document.getElementById('p'+i).classList.toggle('hidden',i!==n);
+    document.getElementById('t'+i).classList.toggle('active',i===n);
+  });
+  if(n===0){refreshQ();startQA();}
+  else { stopQA(); stopPbAuto(); }
+  
+  if(n===2){syncPlayback();startPbAuto();}
+}
+function startQA(){stopQA();_qt=setInterval(refreshQ,4000);}
+let _pbt=null;
+function startPbAuto(){stopPbAuto();_pbt=setInterval(()=>{syncPlayback();},2000);}
+function stopPbAuto(){if(_pbt){clearInterval(_pbt);_pbt=null;}}
+function stopQA(){if(_qt){clearInterval(_qt);_qt=null;}}
+
+async function refreshQ(){
+  const r=await fetch('/queue').catch(_=>null);if(!r)return;
+  const j=await r.json().catch(_=>({ok:false}));if(!j.ok)return;
+  const list=j.items||[];
+  const n=list.length;
+  document.getElementById('qE').style.display=n?'none':'block';
+  document.getElementById('qL').innerHTML=list.map((it,i)=>`
+    <div class="q-item">
+      <span class="q-num">${i+1}</span>
+      <span class="q-title">${esc(it.title||it.url||'')}</span>
+      <div class="q-actions">
+        ${i>0?`<button class="btn-icon" title="เลื่อนขึ้น" onclick="qMove(${i},'up')">▲</button>`:'<button class="btn-icon" disabled style="opacity:.3">▲</button>'}
+        ${i<n-1?`<button class="btn-icon" title="เลื่อนลง" onclick="qMove(${i},'down')">▼</button>`:'<button class="btn-icon" disabled style="opacity:.3">▼</button>'}
+        <button class="btn-icon" title="ลบ" onclick="qDel(${i})" style="color:#f87171">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+async function qMove(idx,dir){
+  await fetch('/admin/queue-move',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({index:idx,direction:dir})}).catch(_=>null);
+  setTimeout(refreshQ,200);
+}
+async function qDel(idx){
+  await fetch('/admin/queue-delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({index:idx})}).catch(_=>null);
+  setTimeout(refreshQ,200);
+}
+
+async function doSearch(mode){
+  let q,lock;
+  if(mode===1){
+    lock=(document.getElementById('lockW').value||'').trim()||'คาราโอเกะ';
+    q=(document.getElementById('qL1').value||'').trim();
+  }else{
+    lock='';
+    q=(document.getElementById('qL2').value||'').trim();
+  }
+  const res=document.getElementById('sRes');
+  if(!q){res.innerHTML='';return;}
+  res.innerHTML='<p class="mut" style="padding:8px">กำลังค้นหา…</p>';
+  const r=await fetch('/search?'+new URLSearchParams({lock,q})).catch(_=>null);
+  if(!r){res.innerHTML='<p class="mut" style="padding:8px">เชื่อมต่อไม่ได้</p>';return;}
+  const j=await r.json().catch(_=>({ok:false}));
+  res.innerHTML=(j.items||[]).map(it=>`
+    <div class="sc">
+      <img src="${it.thumbnail||''}" loading="lazy" onerror="this.style.display='none'">
+      <div class="sc-m">
+        <div class="sc-t">${esc(it.title||'')}</div>
+        <div class="sc-a">${esc(it.author||'')}</div>
+        <div class="sc-btns">
+          <button class="sc-btn add" onclick="addSong('${encodeURIComponent(it.url||'')}',false)">+ คิว</button>
+          <button class="sc-btn play" onclick="addSong('${encodeURIComponent(it.url||'')}',true)">▶ เล่นเลย</button>
+        </div>
+      </div>
+    </div>`).join('')||'<p class="mut" style="padding:8px">ไม่พบผลลัพธ์</p>';
+}
+
+async function addSong(uenc,playNow){
+  const u=decodeURIComponent(uenc);
+  if(playNow){
+    const r=await fetch('/admin/play-now',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:u})}).catch(_=>null);
+    const j=r?await r.json().catch(_=>({})):{};
+    j.ok?showToast('▶ เล่นทันที ✅'):alert(j.error||'ไม่สำเร็จ ❌');
+  }else{
+    const r=await fetch('/enqueue',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:u})}).catch(_=>null);
+    const j=r?await r.json().catch(_=>({})):{};
+    j.ok?showToast('+ เพิ่มคิวแล้ว ✅'):alert(j.error||'ไม่สำเร็จ ❌');
+  }
+}
+
+function onVS(v){
+  _vol=parseInt(v);document.getElementById('vN').textContent=_vol;
+  if(_vt)clearTimeout(_vt);_vt=setTimeout(()=>sendVol(_vol),150);
+}
+async function sendVol(v){
+  _vol=Math.max(0,Math.min(100,parseInt(v)||100));
+  document.getElementById('vS').value=_vol;document.getElementById('vN').textContent=_vol;
+  await fetch('/volume',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({volume:_vol})}).catch(_=>null);
+}
+function setVol(v){sendVol(v);}
+async function syncVol(){
+  try{const r=await fetch('/volume');const j=await r.json();
+    if(j.ok&&j.volume!=null){_vol=j.volume;document.getElementById('vS').value=_vol;document.getElementById('vN').textContent=_vol;}
+  }catch(_){}
+}
+
+async function toggleSearch(){
+  const r=await fetch('/toggle-search',{method:'POST'}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})): {};
+  _sO=j.open??!_sO;
+  const b=document.getElementById('bS');
+  b.textContent=_sO?'✖ ปิดค้นหา':'🔎 เปิดค้นหา';
+  b.classList.toggle('active',_sO);
+  showToast(_sO?'เปิดหน้าค้นหาแล้ว':'ปิดหน้าค้นหาแล้ว');
+}
+async function toggleQR(){
+  const r=await fetch('/toggle-qr',{method:'POST'}).catch(_=>null);
+  const j=r?await r.json().catch(_=>({})):{};
+  _qrO=j.open??!_qrO;
+  const b=document.getElementById('bQ');
+  b.textContent=_qrO?'✖ ปิด QR':'🧾 เปิด QR';
+  b.classList.toggle('active',_qrO);
+}
+async function syncCtrl(){
+  try{const r=await fetch('/search-state');const j=await r.json();
+    _sO=j.open||false;const b=document.getElementById('bS');
+    b.textContent=_sO?'✖ ปิดค้นหา':'🔎 เปิดค้นหา';b.classList.toggle('active',_sO);
+  }catch(_){}
+}
+
+
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  if(_tt)clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),2500);
+}
+function esc(s){return(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+async function togglePlayPause(){
+  const r=await fetch('/admin/playback-status').catch(_=>null);
+  const j=r?await r.json().catch(_=>({status:'unknown'})):{status:'unknown'};
+  if(j.status==='playing'){
+    await fetch('/admin/stop',{method:'POST'}).catch(_=>null);
+  }else{
+    await fetch('/admin/play',{method:'POST'}).catch(_=>null);
+  }
+  setTimeout(syncPlayback,300);
+}
+async function nextSong(){
+  await fetch('/admin/next',{method:'POST'}).catch(_=>null);
+  showToast('⏭ ข้ามเพลงแล้ว');
+  setTimeout(syncPlayback,300);
+}
+async function syncPlayback(){
+  try{
+    const r=await fetch('/admin/playback-status');
+    const j=await r.json();
+    const btn=document.getElementById('bPlayPause');
+    const st=document.getElementById('pbStatus');
+    if(j.status==='playing'){
+      if(btn){btn.textContent='■ หยุด';btn.className='btn danger';}
+      if(st){st.textContent='● กำลังเล่น';st.style.color='#86efac';}
+    }else if(j.status==='paused'){
+      if(btn){btn.textContent='▶ เล่นต่อ';btn.className='btn success';}
+      if(st){st.textContent='⏸ หยุดชั่วคราว';st.style.color='#fcd34d';}
+    }else{
+      if(btn){btn.textContent='▶ เล่น';btn.className='btn';}
+      if(st){st.textContent='—';st.style.color='';}
+    }
+  }catch(_){}
+}
+</script>
